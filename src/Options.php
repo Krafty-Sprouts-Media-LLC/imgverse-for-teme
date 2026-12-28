@@ -33,20 +33,6 @@ final readonly class Options
         return max(10, min(40, $this->settings->int(self::GROUP, 'results_per_page')));
     }
 
-    /** "landscape", "portrait", "square", or '' for any. */
-    public function orientation(): string
-    {
-        $chosen = $this->settings->string(self::GROUP, 'orientation');
-
-        return $chosen === 'any' ? '' : $chosen;
-    }
-
-    /** @return list<string> */
-    public function openverseSources(): array
-    {
-        return $this->settings->stringList(self::GROUP, 'openverse_sources');
-    }
-
     public function commercialOnly(): bool
     {
         return $this->settings->string(self::GROUP, 'openverse_licence') !== 'any';

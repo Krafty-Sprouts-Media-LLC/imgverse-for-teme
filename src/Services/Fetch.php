@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Asks a service for JSON through Teme's outbound door.
+ * Writes requests to services, sends one, and reads their JSON.
  *
  * @package krafty-sprouts/imgverse
  *
@@ -23,24 +23,33 @@ use Teme\Contracts\Http\RequestFailed;
 final readonly class Fetch
 {
     /** Names the plugin, as services ask of automated clients, and never the site. */
-    public const string CLIENT = 'IMGVerse-Teme/1.0 (+https://kraftysprouts.com/imgverse)';
+    public const string CLIENT = 'IMGVerse-Teme/1.1 (+https://kraftysprouts.com/imgverse)';
 
     public function __construct(private OutboundHttp $http) {}
 
     /**
      * @param  array<string, string|int>  $query
      * @param  array<string, string>  $headers
+     */
+    public static function request(string $url, array $query = [], array $headers = []): Request
+    {
+        return new Request(
+            $query === [] ? $url : $url.'?'.http_build_query($query, encoding_type: PHP_QUERY_RFC3986),
+            $headers + ['Accept' => 'application/json', 'User-Agent' => self::CLIENT],
+        );
+    }
+
+    /**
+     * Sends one request and reads its answer.
      *
      * @return array<string, mixed>
      *
      * @throws ServiceFailed
      */
-    public function json(string $service, string $url, array $query = [], array $headers = [], int $seconds = 5): array
+    public function json(string $service, Request $request): array
     {
-        $address = $query === [] ? $url : $url.'?'.http_build_query($query, encoding_type: PHP_QUERY_RFC3986);
-
         try {
-            $answer = $this->http->get($address, $headers + ['Accept' => 'application/json', 'User-Agent' => self::CLIENT], $seconds);
+            $answer = $this->http->get($request->url, $request->headers);
         } catch (HostRefused|AnswerTooLarge|RequestFailed $failure) {
             throw new ServiceFailed("{$service}: {$failure->getMessage()}");
         }

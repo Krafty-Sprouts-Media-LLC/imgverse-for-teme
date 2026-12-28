@@ -13,23 +13,23 @@ Teme version this was written against: **1.4.x**. Foundation package: **0.1.0**.
 
 **Blocker:** [temecms/teme#116](https://github.com/temecms/teme/issues/116) — plugins as tabs in the media picker. Without it there is nowhere for editors to search. Do not invent a custom admin React UI (plugins never draw admin HTML) or a public SPA.
 
-## Status in 1.0.0 (Teme 2.2.0)
+## Status in 1.1.0
 
 The tables below are the plan as written for Teme 1.4.x, before plugins could add tabs.
 
-| WordPress feature | In 1.0.0 |
+| WordPress feature | In 1.1.0 |
 |---|---|
 | U1, U3 Tab, search, more results | **Yes**: two tabs, drawn by Teme |
-| P1 Openverse | **Yes**, for four collections; the rest wait on Teme |
+| P1 Openverse | **Yes**, for four collections; three more are planned |
 | P3, P4 Pixabay, Pexels | **Yes**, in the Stock photos tab |
 | P2 Unsplash | **Yes**, in the Stock photos tab (see DECISIONS.md, D-03) |
-| P6, P7 Orientation, licence | **As settings**, not in the tab |
+| P5, P6, P7 Missing-key message, orientation, licence | **Yes**, in the tab |
 | I1, I6 Import, file naming | **Yes** |
 | A1, A2 Attribution styles and template | **Yes**, in the caption; credit and licence always |
 | S2, S4 Results per page, attribution settings | **Yes** |
 | S6 Cache | **Yes**, 24 hours, fixed |
-| S8 Test Openverse | **No**: waits on Teme, with Openverse's key |
-| U6, S3 Hide imported | **No**: waits on Teme |
+| S8 Test Openverse | **Planned**, with Openverse's key |
+| U6, S3 Hide imported | **Another way**: Teme marks them “In your library” and never stores one twice |
 | I2, I8 Resize, quality | **No**: Teme makes its own sizes |
 
 ## Surfaces (editor / media)

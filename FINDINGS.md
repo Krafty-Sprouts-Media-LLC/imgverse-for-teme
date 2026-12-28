@@ -10,8 +10,8 @@ Teme has no socket; **doc** = handbook unclear or wrong.
 licence and file name. That settles findings 1, 2, 3 and 5 below; the sections
 under this one are kept as they were written for 1.4.x.
 
-**All of these were fixed by Teme 4.9.13 (seen 28/12/2026).** The plugin doesn't use
-the fixes yet, so its code still has the gap comments. As filed:
+**All of these were fixed by Teme 4.9.13 (seen 28/12/2026).** 1.1.0 uses
+1289, 1290, 1291 and 1292. The next version is to use 1295, 1296 and 1316. As filed:
 
 | Issue | Kind | Finding | Until it's fixed |
 |---|---|---|---|

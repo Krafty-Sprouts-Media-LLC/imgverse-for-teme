@@ -5,6 +5,24 @@ All notable changes to this package are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - Unreleased
+
+### Added
+
+- Filters beside the search box. Stock photos: service and shape. Openverse: collection, shape and licence.
+- Messages that say what to do: which key is missing, a key the service refused, a search limit that is used up, or a picture that is gone.
+- An icon.
+
+### Changed
+
+- Stock photos asks its services at the same time, so a search takes about as long as the slowest one.
+- Pixabay is left out of a search for square pictures, which it can't do, instead of showing other shapes.
+- Needs Teme 2.8 or later (developer kit 1.30).
+
+### Removed
+
+- The Shape and Openverse collections settings, now chosen for each search in the tab. The Openverse licences setting stays, and a search never goes past it.
+
 ## [1.0.0] - 28/12/2026
 
 ### Added

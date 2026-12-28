@@ -24,8 +24,9 @@ Pexels and Pixabay) and Openverse. A chosen picture is stored with its credit an
 | Path | What |
 |---|---|
 | `src/ImgVerse.php` | The plugin class: tabs, jobs, the hook |
-| `src/Sources/PhotoTab.php` | A tab: asks its services within 3 seconds, mixes and keeps the answers |
-| `src/Services/` | One class per outside service, each answering `Photo` values |
+| `src/Sources/PhotoTab.php` | A tab: asks its services together within 3 seconds, mixes and keeps the answers |
+| `src/Sources/Trouble.php` | The sentences an editor reads when a service refuses |
+| `src/Services/` | One class per outside service: writes the request, reads the answer into `Photo` values |
 | `src/Jobs/` | Clearing old searches |
 | `docs/waiting/` | Finished code that waits on Teme |
 | `src/SearchCache.php` | The only class that uses the database |
@@ -33,7 +34,7 @@ Pexels and Pixabay) and Openverse. A chosen picture is stored with its credit an
 
 ## Tests
 
-They need a Teme checkout, 2.2 or later, with a test database. Never run them
+They need a Teme checkout, 2.8 or later, with a test database. Never run them
 against a site's own database:
 
 ```sh

@@ -2,9 +2,9 @@
 
 ## D-02 Two tabs (23/12/2026)
 
-Stock photos and Openverse. One tab for everything is too slow: Teme gives a
-search 3 seconds and requests go one at a time ([temecms/teme#1292](https://github.com/temecms/teme/issues/1292)). Openverse has mixed
-Creative Commons licences, so it stays apart.
+Stock photos and Openverse. Openverse has mixed Creative Commons licences, and is
+the slowest to answer, so it stays apart. Since 1.1.0 the services in a tab are asked
+at the same time and get 2 seconds, inside Teme's 3 for a search.
 
 ## D-03 Unsplash is included, and its pictures are copied (23/12/2026)
 
@@ -14,11 +14,12 @@ include it, as the WordPress version does, knowing that Unsplash could end a sit
 API access. Each site uses its own key, and each chosen picture is reported to
 Unsplash as a download.
 
-## D-04 A failed service says so; a missing key can't
+## D-04 What an editor is told
 
-When every service with a key fails, the source throws, and Teme says it didn't
-answer. With no key it answers an empty page, because a source has no way to say
-why ([temecms/teme#1290](https://github.com/temecms/teme/issues/1290)).
+A missing or refused key, a used-up limit and a picture that is gone are expected,
+so the source throws `MediaSourceUnavailable` with one sentence. Anything else is
+thrown as it is: Teme says the source didn't answer, and keeps a record. When
+several services are searched, one that fails is left out.
 
 ## D-05 The picture is asked for again when chosen
 
@@ -28,6 +29,11 @@ nobody can make the site fetch an address of their choosing.
 ## D-06 Searches are kept for 24 hours
 
 Pixabay's rules require it. The words are kept only inside a hash.
+
+## D-07 Filters replaced two settings (1.1.0)
+
+Shape and collection depend on the picture being looked for, so they are chosen in
+the tab. The licence setting is the site's rule: the licence filter only narrows it.
 
 ## D-01 Foundation only until media-picker tabs exist (superseded)
 

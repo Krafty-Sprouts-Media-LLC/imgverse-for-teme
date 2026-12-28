@@ -5,11 +5,11 @@ Find a free picture without leaving Teme. IMGVerse adds two tabs to the media pi
 - **Stock photos** searches Unsplash, Pexels and Pixabay together.
 - **Openverse** searches Creative Commons and public domain pictures from Flickr, iNaturalist, the New York Public Library and Rawpixel.
 
-Choose a picture and it is copied into your library with its credit and licence.
+Narrow a search by shape, by service or collection, and on Openverse by licence. Choose a picture and it is copied into your library with its credit and licence.
 
 ## Requirements
 
-Teme 2.2 or later (developer kit 1.25), and PHP 8.4.
+Teme 2.8 or later (developer kit 1.30), and PHP 8.4. Teme 2.2 to 2.7 can use version 1.0.0.
 
 ## Set up
 
@@ -31,7 +31,7 @@ Stock photos searches each service that has a key. A service that is slow to ans
 
 ## Settings
 
-Pictures per page, shape (wide, portrait, square), Openverse's collections and licences, the caption's wording, and how files are named. By default Openverse shows only pictures that allow commercial use.
+Pictures per page, which licences Openverse may show, the caption's wording, and how files are named. By default Openverse shows only pictures that allow commercial use, and a filter never goes past that.
 
 A licence can ask for more than credit. Check it before you publish.
 
@@ -45,12 +45,10 @@ The words you search for go to the services you search, from your server. Search
 
 ## Not in this version
 
-- **Choosing a shape, licence or collection in the tab.** They are settings, for the whole site.
 - **An Openverse key**, for more than about 10 searches a day.
 - **Wikimedia Commons, The Met and the Smithsonian** in the Openverse tab.
-- **A message when no key is saved.** Stock photos then says nothing matches.
 
-Teme has added what these need, and they are planned for the next version.
+Both are planned for the next version.
 
 ## License
 

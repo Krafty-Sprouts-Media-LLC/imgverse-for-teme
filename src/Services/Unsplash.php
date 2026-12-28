@@ -19,6 +19,7 @@ namespace KraftySprouts\ImgVerse\Services;
 use KraftySprouts\ImgVerse\Options;
 use KraftySprouts\ImgVerse\Photo;
 use KraftySprouts\ImgVerse\PhotoPage;
+use Teme\Contracts\Http\HttpAnswer;
 
 final readonly class Unsplash implements PhotoService
 {
@@ -36,21 +37,34 @@ final readonly class Unsplash implements PhotoService
         return 'unsplash';
     }
 
+    public function name(): string
+    {
+        return 'Unsplash';
+    }
+
     public function ready(): bool
     {
         return $this->options->secret('unsplash_key') !== '';
     }
 
-    public function filters(): array
+    public function hasShape(string $shape): bool
     {
-        $orientation = $this->options->orientation();
-
-        return array_filter(['orientation' => $orientation === 'square' ? 'squarish' : $orientation]);
+        return true;
     }
 
-    public function search(string $query, int $page, int $perPage, int $seconds): PhotoPage
+    public function filters(array $chosen): array
     {
-        $data = $this->ask(self::API.'search/photos', ['query' => $query, 'page' => $page, 'per_page' => min($perPage, self::MOST_PER_PAGE)] + $this->filters(), $seconds);
+        return array_filter(['orientation' => ['wide' => 'landscape', 'portrait' => 'portrait', 'square' => 'squarish'][$chosen['shape'] ?? ''] ?? '']);
+    }
+
+    public function request(string $query, int $page, int $perPage, array $filters): Request
+    {
+        return $this->ask(self::API.'search/photos', ['query' => $query, 'page' => $page, 'per_page' => min($perPage, self::MOST_PER_PAGE)] + $filters);
+    }
+
+    public function read(HttpAnswer $answer, int $page, int $perPage): PhotoPage
+    {
+        $data = Fetch::read($this->name(), $answer);
         $photos = array_map($this->map(...), array_values(array_filter((array) ($data['results'] ?? []), is_array(...))));
 
         return new PhotoPage($photos, $page < (int) ($data['total_pages'] ?? 0));
@@ -59,26 +73,22 @@ final readonly class Unsplash implements PhotoService
     /** Asked for only when the picture is chosen, so Unsplash is told of a download, as it requires. */
     public function photo(string $id): Photo
     {
-        $raw = $this->ask(self::API.'photos/'.rawurlencode($id));
+        $raw = $this->fetch->json($this->name(), $this->ask(self::API.'photos/'.rawurlencode($id)));
         $download = (string) (((array) ($raw['links'] ?? []))['download_location'] ?? '');
 
         if (! str_starts_with($download, self::API)) {
             throw new ServiceFailed('Unsplash gave no address to report the download to.');
         }
 
-        $this->ask($download);
+        $this->fetch->json($this->name(), $this->ask($download));
 
         return $this->map($raw);
     }
 
-    /**
-     * @param  array<string, string|int>  $query
-     *
-     * @return array<string, mixed>
-     */
-    private function ask(string $url, array $query = [], int $seconds = 5): array
+    /** @param array<string, string|int> $query */
+    private function ask(string $url, array $query = []): Request
     {
-        return $this->fetch->json('Unsplash', $url, $query, ['Authorization' => 'Client-ID '.$this->options->secret('unsplash_key'), 'Accept-Version' => 'v1'], $seconds);
+        return Fetch::request($url, $query, ['Authorization' => 'Client-ID '.$this->options->secret('unsplash_key'), 'Accept-Version' => 'v1']);
     }
 
     /** @param array<string, mixed> $raw */

@@ -76,13 +76,12 @@ beforeEach(function (): void {
     $this->plugin = $this->plugin(dirname(__DIR__))->enable();
     $this->editor = $this->person('editor');
     $this->signIn = fn () => $this->actingAs(('App\\Models\\User')::query()->findOrFail($this->editor->id));
-    $this->search = fn (string $tab, string $words = 'sunset', int $page = 1): TestResponse => ($this->signIn)()
-        ->getJson(route('media.sources.search', ['plugin' => 'imgverse', 'source' => $tab, 'q' => $words, 'page' => $page]))->assertOk();
+    $this->search = fn (string $tab, string $words = 'sunset', int $page = 1, array $filters = []): TestResponse => ($this->signIn)()
+        ->getJson(route('media.sources.search', ['plugin' => 'imgverse', 'source' => $tab, 'q' => $words, 'page' => $page, 'filters' => $filters]))->assertOk();
     $this->pick = fn (string $tab, string $id): TestResponse => ($this->signIn)()
         ->postJson(route('media.sources.pick', ['plugin' => 'imgverse', 'source' => $tab]), ['id' => $id]);
     $this->bothKeys = ['pexels_key' => 'pexels-test-key', 'pixabay_key' => 'pixabay-test-key'];
-    // Saving settings renews Openverse's token, so what that sent is set aside.
-    $this->calls = fn (string $host): array => array_values(array_filter($this->net->sent($host), fn (SentRequest $sent): bool => $sent->method === 'GET' && ! str_contains($sent->url, 'rate_limit')));
+    $this->calls = fn (string $host): array => $this->net->sent($host);
 });
 
 it('adds two tabs to the picker', function (): void {
@@ -92,18 +91,93 @@ it('adds two tabs to the picker', function (): void {
         ->assertJsonCount(2, 'sources');
 });
 
-it('asks nobody before there are words, or without a key', function (): void {
+it('asks nobody before there are words', function (): void {
     ($this->search)('openverse', ' ')->assertJsonPath('items', [])->assertJsonPath('message', null);
-    ($this->search)('stock-photos')->assertJsonPath('items', [])->assertJsonPath('message', null);
     $this->net->assertNothingSent();
 });
 
+it('says which key is missing, before a search too', function (): void {
+    ($this->search)('stock-photos', '')->assertJsonPath('items', [])->assertJsonPath('message', 'Add a key for Pixabay, Unsplash or Pexels in IMGVerse’s settings to search here.');
+
+    $this->plugin->changeSettings(['pexels_key' => 'pexels-test-key']);
+    ($this->search)('stock-photos', '')->assertJsonPath('message', null);
+    ($this->search)('stock-photos', 'sea', filters: ['service' => 'unsplash'])->assertJsonPath('message', 'Add a key for Unsplash in IMGVerse’s settings to search here.');
+    $this->net->assertNothingSent();
+});
+
+it('says why a service refused, in words an editor can act on', function (string $tab, string $host, int $status, string $body, string $says): void {
+    $this->plugin->changeSettings($this->bothKeys);
+    $this->net->answer($host, $status, $body);
+    ($this->search)($tab, 'sea', filters: $tab === 'openverse' ? [] : ['service' => explode('.', str_replace('api.', '', $host))[0]])->assertJsonPath('items', [])->assertJsonPath('message', $says);
+})->with([
+    'a wrong Pexels key' => ['stock-photos', 'api.pexels.com', 401, '{}', 'Pexels refused the key. Check it in IMGVerse’s settings.'],
+    'a wrong Pixabay key' => ['stock-photos', 'pixabay.com', 400, '[ERROR 400] Invalid or missing API key', 'Pixabay refused the key. Check it in IMGVerse’s settings.'],
+    'a used-up limit' => ['stock-photos', 'api.pexels.com', 429, '', 'Pexels allows no more searches for now. Try again later.'],
+    'Openverse’s daily limit' => ['openverse', 'api.openverse.org', 429, '{}', 'Openverse allows only a few searches a day, and today’s are used up. Try again tomorrow.'],
+    'Openverse turning the server away' => ['openverse', 'api.openverse.org', 403, 'Just a moment...', 'Openverse turned this site’s server away. Try again later.'],
+]);
+
+it('narrows a search by shape', function (): void {
+    $this->plugin->changeSettings($this->bothKeys + ['unsplash_key' => 'unsplash-test-key']);
+    $this->net->answer('api.pexels.com', 200, ['photos' => [pexelsPhoto(1)], 'total_results' => 1])->answer('pixabay.com', 200, ['hits' => [pixabayPhoto(7)], 'totalHits' => 1])
+        ->answer('api.unsplash.com', 200, ['results' => [], 'total_pages' => 0]);
+
+    ($this->search)('stock-photos', 'sea', filters: ['shape' => 'portrait'])->assertJsonCount(2, 'items');
+    expect(($this->calls)('api.pexels.com')[0]->url)->toContain('orientation=portrait')->and(($this->calls)('pixabay.com')[0]->url)->toContain('orientation=vertical')
+        ->and(($this->calls)('api.unsplash.com')[0]->url)->toContain('orientation=portrait');
+
+    // Pixabay can't search for square pictures, so it is left out of that search.
+    ($this->search)('stock-photos', 'sea', filters: ['shape' => 'square'])->assertJsonPath('items.*.id', ['pexels:1']);
+    expect(($this->calls)('pixabay.com'))->toHaveCount(1)->and(($this->calls)('api.unsplash.com')[1]->url)->toContain('orientation=squarish');
+    ($this->search)('stock-photos', 'sea', filters: ['shape' => 'square', 'service' => 'pixabay'])->assertJsonPath('message', 'Pixabay can’t search for that shape. Choose another.');
+});
+
+it('searches one service alone when it is chosen, with a whole page from it', function (): void {
+    $this->plugin->changeSettings($this->bothKeys);
+    $this->net->answer('api.pexels.com', 200, ['photos' => [pexelsPhoto(1)], 'total_results' => 1]);
+    ($this->search)('stock-photos', 'sea', filters: ['service' => 'pexels'])->assertJsonCount(1, 'items');
+    expect(($this->calls)('pixabay.com'))->toBe([])->and(($this->calls)('api.pexels.com')[0]->url)->toContain('per_page=20');
+});
+
+it('narrows Openverse by collection and licence, never past what the site allows', function (array $filters, string $rule, array $has, array $hasNot): void {
+    $this->plugin->changeSettings(['openverse_licence' => $rule]);
+    $this->net->answer('api.openverse.org', 200, ['results' => [], 'page_count' => 0]);
+    ($this->search)('openverse', 'sea', filters: $filters);
+    parse_str((string) parse_url(($this->calls)('api.openverse.org')[0]->url, PHP_URL_QUERY), $asked);
+    foreach ($has as $name => $value) {
+        expect($asked[$name] ?? null)->toBe($value);
+    }
+    foreach ($hasNot as $name) {
+        expect($asked)->not->toHaveKey($name);
+    }
+})->with([
+    'nothing chosen' => [[], 'commercial', ['source' => 'flickr,inaturalist,nypl,rawpixel', 'license' => 'by,by-sa,by-nd,cc0,pdm'], ['aspect_ratio']],
+    'any licence allowed' => [[], 'any', [], ['license']],
+    'a collection and a shape' => [['collection' => 'nypl', 'shape' => 'portrait'], 'commercial', ['source' => 'nypl', 'aspect_ratio' => 'tall'], []],
+    'may be changed, on a commercial site' => [['licence' => 'changeable'], 'commercial', ['license' => 'by,by-sa,cc0,pdm'], []],
+    'may be changed, on any site' => [['licence' => 'changeable'], 'any', ['license' => 'by,by-sa,by-nc,by-nc-sa,cc0,pdm'], []],
+    'public domain' => [['licence' => 'public-domain'], 'any', ['license' => 'cc0,pdm'], []],
+    'commercial, chosen for one search' => [['licence' => 'commercial'], 'any', ['license' => 'by,by-sa,by-nd,cc0,pdm'], []],
+]);
+
+it('marks a picture already brought in, and doesn’t store it twice', function (): void {
+    $this->net->answer('api.openverse.org', 200, openversePhoto())->answer('live.staticflickr.com', 200, jpegBytes(), ['Content-Type' => 'image/jpeg']);
+    ($this->pick)('openverse', 'openverse:1e97a259-4a7c-4799-a4f7-231817040c9a')->assertOk();
+    ($this->pick)('openverse', 'openverse:1e97a259-4a7c-4799-a4f7-231817040c9a')->assertOk();
+    expect(DB::table('media')->count())->toBe(1);
+});
+
+it('says when a chosen picture is gone', function (): void {
+    $this->net->answer('api.openverse.org', 404, '{}');
+    expect(json_encode(($this->pick)('openverse', 'openverse:1e97a259-4a7c-4799-a4f7-231817040c9a')->assertUnprocessable()->json(), JSON_UNESCAPED_UNICODE))->toContain('Openverse no longer has that picture.');
+});
+
 it('mixes Pixabay and Pexels in one search', function (): void {
-    $this->plugin->changeSettings($this->bothKeys + ['orientation' => 'landscape']);
+    $this->plugin->changeSettings($this->bothKeys);
     $this->net->answer('api.pexels.com', 200, ['photos' => [pexelsPhoto(1), pexelsPhoto(2)], 'total_results' => 500]);
     $this->net->answer('pixabay.com', 200, ['hits' => [pixabayPhoto(7)], 'totalHits' => 1]);
 
-    ($this->search)('stock-photos', 'red boats')
+    ($this->search)('stock-photos', 'red boats', filters: ['shape' => 'wide'])
         ->assertJsonPath('items.*.id', ['pixabay:7', 'pexels:1', 'pexels:2'])
         ->assertJsonPath('items.0.credit', 'Tomi / Pixabay')
         ->assertJsonPath('items.1.credit', 'Ana Silva / Pexels')
@@ -130,7 +204,7 @@ it('shows one service’s pictures when the other fails, and says so when all do
     $this->net->answer('pixabay.com', 500, 'down')->answer('api.pexels.com', 200, ['photos' => [pexelsPhoto(1)], 'total_results' => 1]);
     ($this->search)('stock-photos')->assertJsonPath('items.*.id', ['pexels:1'])->assertJsonPath('message', null);
 
-    $this->net->answer('api.pexels.com', 429, 'slow down');
+    $this->net->answer('api.pexels.com', 500, 'down');
     expect(($this->search)('stock-photos', 'other words')->assertJsonPath('items', [])->json('message'))->toContain('Stock photos didn’t answer');
 });
 
@@ -143,8 +217,7 @@ it('keeps an answer for a day, without the words, and drops it when a filter cha
     ($this->search)('stock-photos', ' Secret Wedding ')->assertJsonPath('items.0.id', 'pexels:1');
     expect($asked())->toBe(1)->and(json_encode(DB::table('imgverse_searches')->get()))->not->toContain('wedding');
 
-    $this->plugin->changeSettings(['orientation' => 'portrait']);
-    ($this->search)('stock-photos', 'secret wedding');
+    ($this->search)('stock-photos', 'secret wedding', filters: ['shape' => 'portrait']);
     expect($asked())->toBe(2);
 
     // Kept for a day from now, and asked for again once that has passed.
@@ -163,7 +236,7 @@ it('never keeps a failure', function (): void {
     ($this->search)('stock-photos')->assertJsonCount(1, 'items');
 });
 
-it('searches Openverse for what may be used commercially, and leaves out files Teme can’t fetch', function (): void {
+it('leaves out of Openverse’s answer the files Teme can’t fetch', function (): void {
     $this->net->answer('api.openverse.org', 200, ['results' => [
         openversePhoto(),
         openversePhoto(['id' => 'aa', 'url' => 'http://live.staticflickr.com/plain.jpg']),
@@ -172,12 +245,8 @@ it('searches Openverse for what may be used commercially, and leaves out files T
 
     ($this->search)('openverse')->assertJsonCount(1, 'items')
         ->assertJsonPath('items.0.credit', 'krazydad / Flickr')->assertJsonPath('items.0.licence', 'CC BY-SA 2.0')->assertJsonPath('more', true);
-    expect(($this->calls)('api.openverse.org')[0]->url)->toContain('license_type=commercial')->toContain('source=flickr%2Cinaturalist%2Cnypl%2Crawpixel')->toContain('page_size=20')
+    expect(($this->calls)('api.openverse.org')[0]->url)->toContain('page_size=20')
         ->and(($this->calls)('api.openverse.org')[0]->header('Authorization'))->toBeNull();
-
-    $this->plugin->changeSettings(['openverse_licence' => 'any', 'openverse_sources' => ['nypl'], 'orientation' => 'portrait', 'results_per_page' => 40]);
-    ($this->search)('openverse');
-    expect(($this->calls)('api.openverse.org')[1]->url)->toContain('source=nypl')->toContain('aspect_ratio=tall')->toContain('page_size=20')->not->toContain('license_type');
 });
 
 it('brings a picture into the library with its credit and licence', function (): void {
@@ -219,14 +288,14 @@ it('brings in a Pexels and a Pixabay picture', function (): void {
 });
 
 it('searches Unsplash beside the others', function (): void {
-    $this->plugin->changeSettings($this->bothKeys + ['unsplash_key' => 'unsplash-test-key', 'orientation' => 'square']);
+    $this->plugin->changeSettings($this->bothKeys + ['unsplash_key' => 'unsplash-test-key']);
     $this->net->answer('pixabay.com', 200, ['hits' => [pixabayPhoto(7)], 'totalHits' => 1])->answer('api.pexels.com', 200, ['photos' => [pexelsPhoto(1)], 'total_results' => 1])
         ->answer('api.unsplash.com', 200, ['results' => [unsplashPhoto()], 'total_pages' => 9]);
 
-    ($this->search)('stock-photos')->assertJsonPath('items.*.id', ['pixabay:7', 'unsplash:LBI7cgq3pb_-M', 'pexels:1'])
+    ($this->search)('stock-photos', filters: ['shape' => 'wide'])->assertJsonPath('items.*.id', ['pixabay:7', 'unsplash:LBI7cgq3pb_-M', 'pexels:1'])
         ->assertJsonPath('items.1.title', 'a red boat')->assertJsonPath('items.1.credit', 'Lena Vogt / Unsplash')->assertJsonPath('more', true);
     $asked = ($this->calls)('api.unsplash.com')[0];
-    expect($asked->header('Authorization'))->toBe('Client-ID unsplash-test-key')->and($asked->url)->toContain('orientation=squarish')->toContain('per_page=7');
+    expect($asked->header('Authorization'))->toBe('Client-ID unsplash-test-key')->and($asked->url)->toContain('orientation=landscape')->toContain('per_page=7');
 });
 
 it('tells Unsplash of the download when a picture is chosen, and not before', function (): void {

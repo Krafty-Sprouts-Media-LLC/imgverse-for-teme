@@ -17,28 +17,32 @@ namespace KraftySprouts\ImgVerse\Services;
 use KraftySprouts\ImgVerse\Options;
 use KraftySprouts\ImgVerse\Photo;
 use KraftySprouts\ImgVerse\PhotoPage;
+use Teme\Contracts\Http\HttpAnswer;
 
 final readonly class OpenverseApi implements PhotoService
 {
-    public const string API = 'https://api.openverse.org/v1/';
+    private const string API = 'https://api.openverse.org/v1/';
 
     /** The most Openverse gives a search without a key. */
     private const int MOST_PER_PAGE = 20;
 
     /**
      * Each collection offered: its name to credit, and the host its files are on.
-     *
-     * Two are left out until Teme can fetch their files:
-     * - Wikimedia Commons refuses Teme's download, which doesn't name the client
-     *   (https://github.com/temecms/teme/issues/1295);
-     * - The Met redirects to a second host, which Teme doesn't follow
-     *   (https://github.com/temecms/teme/issues/1296).
+     * A new one needs its host in the manifest, which sites agree to again.
      */
     private const array SOURCES = [
         'flickr' => ['Flickr', 'live.staticflickr.com'],
         'inaturalist' => ['iNaturalist', 'inaturalist-open-data.s3.amazonaws.com'],
         'nypl' => ['New York Public Library', 'images.nypl.org'],
         'rawpixel' => ['Rawpixel', 'images.rawpixel.com'],
+    ];
+
+    /** Openverse's codes for the licences that allow each use. */
+    private const array LICENCES = [
+        'any' => ['by', 'by-sa', 'by-nc', 'by-nd', 'by-nc-sa', 'by-nc-nd', 'cc0', 'pdm'],
+        'commercial' => ['by', 'by-sa', 'by-nd', 'cc0', 'pdm'],
+        'changeable' => ['by', 'by-sa', 'by-nc', 'by-nc-sa', 'cc0', 'pdm'],
+        'public-domain' => ['cc0', 'pdm'],
     ];
 
     public function __construct(private Fetch $fetch, private Options $options) {}
@@ -48,30 +52,43 @@ final readonly class OpenverseApi implements PhotoService
         return 'openverse';
     }
 
-    /**
-     * Openverse answers without a key, for about 10 searches a day.
-     *
-     * Gap: a key gives an access token that lasts for hours, and Teme's store
-     * for one can't be asked for (https://github.com/temecms/teme/issues/1316).
-     * The code for it waits in docs/waiting/openverse-key.
-     */
+    public function name(): string
+    {
+        return 'Openverse';
+    }
+
+    /** Openverse answers without a key, for about 10 searches a day. Using one is planned (docs/waiting/openverse-key). */
     public function ready(): bool
     {
         return true;
     }
 
-    public function filters(): array
+    public function hasShape(string $shape): bool
     {
+        return true;
+    }
+
+    /** A person's choices narrow the search within what the site allows, and never past it. */
+    public function filters(array $chosen): array
+    {
+        $rule = $this->options->commercialOnly() ? self::LICENCES['commercial'] : self::LICENCES['any'];
+        $licences = array_values(array_intersect($rule, self::LICENCES[$chosen['licence'] ?? 'any'] ?? self::LICENCES['any']));
+
         return array_filter([
-            'source' => implode(',', $this->sources()),
-            'license_type' => $this->options->commercialOnly() ? 'commercial' : '',
-            'aspect_ratio' => ['landscape' => 'wide', 'portrait' => 'tall', 'square' => 'square'][$this->options->orientation()] ?? '',
+            'source' => isset(self::SOURCES[$chosen['collection'] ?? '']) ? $chosen['collection'] : implode(',', array_keys(self::SOURCES)),
+            'license' => $licences === self::LICENCES['any'] ? '' : implode(',', $licences),
+            'aspect_ratio' => ['wide' => 'wide', 'portrait' => 'tall', 'square' => 'square'][$chosen['shape'] ?? ''] ?? '',
         ]);
     }
 
-    public function search(string $query, int $page, int $perPage, int $seconds): PhotoPage
+    public function request(string $query, int $page, int $perPage, array $filters): Request
     {
-        $data = $this->ask('images/', ['q' => $query, 'page' => $page, 'page_size' => min($perPage, self::MOST_PER_PAGE)] + $this->filters(), $seconds);
+        return Fetch::request(self::API.'images/', ['q' => $query, 'page' => $page, 'page_size' => min($perPage, self::MOST_PER_PAGE)] + $filters);
+    }
+
+    public function read(HttpAnswer $answer, int $page, int $perPage): PhotoPage
+    {
+        $data = Fetch::read($this->name(), $answer);
         $photos = array_map($this->map(...), array_values(array_filter((array) ($data['results'] ?? []), is_array(...))));
 
         return new PhotoPage(array_values(array_filter($photos, $this->reachable(...))), $page < (int) ($data['page_count'] ?? 0));
@@ -79,26 +96,7 @@ final readonly class OpenverseApi implements PhotoService
 
     public function photo(string $id): Photo
     {
-        return $this->map($this->ask('images/'.rawurlencode($id).'/'));
-    }
-
-    /** @return list<string> */
-    private function sources(): array
-    {
-        $known = array_keys(self::SOURCES);
-        $chosen = array_values(array_intersect($known, $this->options->openverseSources()));
-
-        return $chosen === [] ? $known : $chosen;
-    }
-
-    /**
-     * @param  array<string, string|int>  $query
-     *
-     * @return array<string, mixed>
-     */
-    private function ask(string $path, array $query = [], int $seconds = 5): array
-    {
-        return $this->fetch->json('Openverse', self::API.$path, $query, [], $seconds);
+        return $this->map($this->fetch->json($this->name(), Fetch::request(self::API.'images/'.rawurlencode($id).'/')));
     }
 
     /** Whether Teme may fetch its file: over https, from its collection's own host. */

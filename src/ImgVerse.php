@@ -26,6 +26,7 @@ use KraftySprouts\ImgVerse\Sources\Items;
 use KraftySprouts\ImgVerse\Sources\PhotoTab;
 use Teme\Contracts\Hooks\Hooks;
 use Teme\Contracts\Http\OutboundHttp;
+use Teme\Contracts\Http\OutboundTogether;
 use Teme\Contracts\Jobs\PluginHasJobs;
 use Teme\Contracts\Media\HasMediaSources;
 use Teme\Contracts\Media\MediaSource;
@@ -41,6 +42,7 @@ final readonly class ImgVerse implements HasMediaSources, Plugin, PluginHasJobs
 
     public function __construct(
         OutboundHttp $http,
+        private OutboundTogether $together,
         SettingsReader $settings,
         SecretReader $secrets,
     ) {
@@ -59,7 +61,7 @@ final readonly class ImgVerse implements HasMediaSources, Plugin, PluginHasJobs
             default => throw new InvalidArgumentException("IMGVerse has no source named {$sourceId}."),
         };
 
-        return new PhotoTab($services, new SearchCache, new Items($this->options), $this->options);
+        return new PhotoTab($services, $this->together, new SearchCache, new Items($this->options), $this->options);
     }
 
     public function jobs(): array

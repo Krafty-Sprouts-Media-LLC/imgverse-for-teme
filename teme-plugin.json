@@ -4,15 +4,16 @@
     "code": "imgverse",
     "label": "IMGVerse",
     "description": "Search Unsplash, Pexels, Pixabay and Openverse from the media picker, and bring a picture into the library with its credit and licence.",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "requires": {
-        "teme": "^1.25"
+        "teme": "^1.30"
     },
     "plugin": "KraftySprouts\\ImgVerse\\ImgVerse",
     "author": "Krafty Sprouts Media, LLC",
     "author_url": "https://kraftysprouts.com",
     "homepage": "https://kraftysprouts.com/imgverse",
     "license": "GPL-2.0-or-later",
+    "icon": "art/icon.png",
     "capabilities": [
         "media.sources",
         "http",
@@ -51,19 +52,122 @@
             {
                 "id": "stock-photos",
                 "label": "Stock photos",
-                "icon": "photo"
+                "icon": "photo",
+                "filters": [
+                    {
+                        "id": "service",
+                        "label": "Service",
+                        "any": "All services",
+                        "options": [
+                            {
+                                "value": "unsplash",
+                                "label": "Unsplash"
+                            },
+                            {
+                                "value": "pexels",
+                                "label": "Pexels"
+                            },
+                            {
+                                "value": "pixabay",
+                                "label": "Pixabay"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "shape",
+                        "label": "Shape",
+                        "any": "Any shape",
+                        "options": [
+                            {
+                                "value": "wide",
+                                "label": "Wide"
+                            },
+                            {
+                                "value": "portrait",
+                                "label": "Portrait"
+                            },
+                            {
+                                "value": "square",
+                                "label": "Square"
+                            }
+                        ]
+                    }
+                ]
             },
             {
                 "id": "openverse",
                 "label": "Openverse",
-                "icon": "photo"
+                "icon": "photo",
+                "filters": [
+                    {
+                        "id": "collection",
+                        "label": "Collection",
+                        "any": "All collections",
+                        "options": [
+                            {
+                                "value": "flickr",
+                                "label": "Flickr"
+                            },
+                            {
+                                "value": "inaturalist",
+                                "label": "iNaturalist"
+                            },
+                            {
+                                "value": "nypl",
+                                "label": "New York Public Library"
+                            },
+                            {
+                                "value": "rawpixel",
+                                "label": "Rawpixel"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "shape",
+                        "label": "Shape",
+                        "any": "Any shape",
+                        "options": [
+                            {
+                                "value": "wide",
+                                "label": "Wide"
+                            },
+                            {
+                                "value": "portrait",
+                                "label": "Portrait"
+                            },
+                            {
+                                "value": "square",
+                                "label": "Square"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "licence",
+                        "label": "Licence",
+                        "any": "Any allowed licence",
+                        "options": [
+                            {
+                                "value": "commercial",
+                                "label": "Commercial use"
+                            },
+                            {
+                                "value": "changeable",
+                                "label": "May be changed"
+                            },
+                            {
+                                "value": "public-domain",
+                                "label": "Public domain"
+                            }
+                        ]
+                    }
+                ]
             }
         ],
         "settingsSections": [
             {
                 "id": "keys",
                 "label": "Keys",
-                "description": "Stock photos searches each service that has a key here. With none, it finds nothing. Openverse needs no key, and allows about 10 searches a day."
+                "description": "Stock photos searches each service that has a key here. Openverse needs no key, and allows about 10 searches a day."
             },
             {
                 "id": "search",
@@ -108,43 +212,10 @@
                 "max": 40
             },
             {
-                "key": "orientation",
-                "type": "select",
-                "label": "Shape",
-                "description": "Pixabay has no square filter, so it shows any shape for Square.",
-                "section": "search",
-                "default": "any",
-                "options": {
-                    "any": "Any",
-                    "landscape": "Wide",
-                    "portrait": "Portrait",
-                    "square": "Square"
-                }
-            },
-            {
-                "key": "openverse_sources",
-                "type": "multiselect",
-                "label": "Openverse collections",
-                "description": "Which collections Openverse searches. With none chosen, it searches all of these.",
-                "section": "search",
-                "default": [
-                    "flickr",
-                    "inaturalist",
-                    "nypl",
-                    "rawpixel"
-                ],
-                "options": {
-                    "flickr": "Flickr",
-                    "inaturalist": "iNaturalist",
-                    "nypl": "New York Public Library",
-                    "rawpixel": "Rawpixel"
-                }
-            },
-            {
                 "key": "openverse_licence",
                 "type": "select",
                 "label": "Openverse licences",
-                "description": "Some licences don’t allow use on a site that earns money.",
+                "description": "Which licences the Openverse tab may show at all. Some don’t allow use on a site that earns money.",
                 "section": "search",
                 "default": "commercial",
                 "options": {

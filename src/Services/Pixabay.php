@@ -17,6 +17,7 @@ namespace KraftySprouts\ImgVerse\Services;
 use KraftySprouts\ImgVerse\Options;
 use KraftySprouts\ImgVerse\Photo;
 use KraftySprouts\ImgVerse\PhotoPage;
+use Teme\Contracts\Http\HttpAnswer;
 
 final readonly class Pixabay implements PhotoService
 {
@@ -32,25 +33,40 @@ final readonly class Pixabay implements PhotoService
         return 'pixabay';
     }
 
+    public function name(): string
+    {
+        return 'Pixabay';
+    }
+
     public function ready(): bool
     {
         return $this->options->secret('pixabay_key') !== '';
     }
 
-    public function filters(): array
+    /** Pixabay can't search for square pictures. */
+    public function hasShape(string $shape): bool
     {
-        return ['orientation' => $this->orientation()];
+        return $shape !== 'square';
     }
 
-    public function search(string $query, int $page, int $perPage, int $seconds): PhotoPage
+    public function filters(array $chosen): array
     {
-        $data = $this->ask([
-            'q' => mb_substr($query, 0, self::MOST_QUERY),
-            'page' => $page,
-            'per_page' => $perPage,
-            'image_type' => 'photo',
-            'orientation' => $this->orientation(),
-        ], $seconds);
+        return array_filter(['orientation' => ['wide' => 'horizontal', 'portrait' => 'vertical'][$chosen['shape'] ?? ''] ?? '']);
+    }
+
+    public function request(string $query, int $page, int $perPage, array $filters): Request
+    {
+        return $this->ask(['q' => mb_substr($query, 0, self::MOST_QUERY), 'page' => $page, 'per_page' => $perPage, 'image_type' => 'photo'] + $filters);
+    }
+
+    public function read(HttpAnswer $answer, int $page, int $perPage): PhotoPage
+    {
+        // Pixabay says a key is wrong with 400 and a line of text.
+        if ($answer->status === 400 && str_contains($answer->body, 'API key')) {
+            throw new ServiceFailed('Pixabay refused the key.', ServiceFailed::KEY_REFUSED);
+        }
+
+        $data = Fetch::read($this->name(), $answer);
 
         // totalHits is how many can be reached, at most 500; total is how many exist.
         return new PhotoPage($this->hits($data), $page * $perPage < (int) ($data['totalHits'] ?? 0));
@@ -58,27 +74,13 @@ final readonly class Pixabay implements PhotoService
 
     public function photo(string $id): Photo
     {
-        return $this->hits($this->ask(['id' => $id]))[0] ?? throw new ServiceFailed('Pixabay no longer has that picture.');
+        return $this->hits($this->fetch->json($this->name(), $this->ask(['id' => $id])))[0] ?? throw new ServiceFailed('Pixabay has no such picture.', ServiceFailed::GONE);
     }
 
-    /** Pixabay has no square filter, so square asks for any. */
-    private function orientation(): string
+    /** @param array<string, string|int> $query */
+    private function ask(array $query): Request
     {
-        return match ($this->options->orientation()) {
-            'landscape' => 'horizontal',
-            'portrait' => 'vertical',
-            default => 'all',
-        };
-    }
-
-    /**
-     * @param  array<string, string|int>  $query
-     *
-     * @return array<string, mixed>
-     */
-    private function ask(array $query, int $seconds = 5): array
-    {
-        return $this->fetch->json('Pixabay', self::API, ['key' => $this->options->secret('pixabay_key')] + $query, [], $seconds);
+        return Fetch::request(self::API, ['key' => $this->options->secret('pixabay_key')] + $query);
     }
 
     /**

@@ -17,6 +17,7 @@ namespace KraftySprouts\ImgVerse\Services;
 use KraftySprouts\ImgVerse\Options;
 use KraftySprouts\ImgVerse\Photo;
 use KraftySprouts\ImgVerse\PhotoPage;
+use Teme\Contracts\Http\HttpAnswer;
 
 final readonly class Pexels implements PhotoService
 {
@@ -29,25 +30,34 @@ final readonly class Pexels implements PhotoService
         return 'pexels';
     }
 
+    public function name(): string
+    {
+        return 'Pexels';
+    }
+
     public function ready(): bool
     {
         return $this->options->secret('pexels_key') !== '';
     }
 
-    public function filters(): array
+    public function hasShape(string $shape): bool
     {
-        return ['orientation' => $this->options->orientation()];
+        return true;
     }
 
-    public function search(string $query, int $page, int $perPage, int $seconds): PhotoPage
+    public function filters(array $chosen): array
     {
-        $data = $this->ask('search', array_filter([
-            'query' => $query,
-            'page' => $page,
-            'per_page' => $perPage,
-            'orientation' => $this->options->orientation(),
-        ], fn (string|int $value): bool => $value !== ''), $seconds);
+        return array_filter(['orientation' => ['wide' => 'landscape', 'portrait' => 'portrait', 'square' => 'square'][$chosen['shape'] ?? ''] ?? '']);
+    }
 
+    public function request(string $query, int $page, int $perPage, array $filters): Request
+    {
+        return $this->ask('search', ['query' => $query, 'page' => $page, 'per_page' => $perPage] + $filters);
+    }
+
+    public function read(HttpAnswer $answer, int $page, int $perPage): PhotoPage
+    {
+        $data = Fetch::read($this->name(), $answer);
         $photos = array_map($this->map(...), array_values(array_filter((array) ($data['photos'] ?? []), is_array(...))));
 
         return new PhotoPage($photos, $page * $perPage < (int) ($data['total_results'] ?? 0));
@@ -55,17 +65,13 @@ final readonly class Pexels implements PhotoService
 
     public function photo(string $id): Photo
     {
-        return $this->map($this->ask('photos/'.rawurlencode($id)));
+        return $this->map($this->fetch->json($this->name(), $this->ask('photos/'.rawurlencode($id))));
     }
 
-    /**
-     * @param  array<string, string|int>  $query
-     *
-     * @return array<string, mixed>
-     */
-    private function ask(string $path, array $query = [], int $seconds = 5): array
+    /** @param array<string, string|int> $query */
+    private function ask(string $path, array $query = []): Request
     {
-        return $this->fetch->json('Pexels', self::API.$path, $query, ['Authorization' => $this->options->secret('pexels_key')], $seconds);
+        return Fetch::request(self::API.$path, $query, ['Authorization' => $this->options->secret('pexels_key')]);
     }
 
     /** @param array<string, mixed> $raw */

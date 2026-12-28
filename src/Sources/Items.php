@@ -41,11 +41,7 @@ final readonly class Items
         ), $photos), $more);
     }
 
-    /**
-     * Gap: the plugin isn't told whether this picture was then stored, or as
-     * which file, so it can't hide pictures the library already has
-     * (https://github.com/temecms/teme/issues/1291).
-     */
+    /** What Teme stores. Teme itself remembers which picture became which file. */
     public function pick(Photo $photo): MediaSourcePick
     {
         return new MediaSourcePick(
