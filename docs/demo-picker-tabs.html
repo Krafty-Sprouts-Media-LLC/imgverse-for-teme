@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IMGVerse for Teme: picker demo</title>
+<style>
+:root{
+  --surface:oklch(1 0 0);--surface-2:oklch(.978 .001 260);--surface-3:oklch(.952 .002 260);--surface-4:oklch(.918 .003 260);
+  --line:oklch(.922 .002 260);--ink:oklch(.22 .004 260);--ink-2:oklch(.43 .004 260);--ink-3:oklch(.52 .004 260);
+  --accent:oklch(.52 .16 42);--accent-hover:oklch(.46 .16 42);--accent-soft:oklch(.955 .045 42);--ok:oklch(.45 .1 150);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface-4);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,"Segoe UI",sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bar{max-width:1120px;margin:0 auto;padding:20px 20px 12px}
+.bar h1{font-size:18px;line-height:1.35;margin:0 0 12px}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.choices button{border:1px solid var(--surface-4);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:500}
+.choices button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.note{margin:12px 0 4px;color:var(--ink-2);max-width:75ch}
+.key{font-size:13px;color:var(--ink-2);display:inline-flex;gap:8px;align-items:center;min-height:32px}
+.dialog{max-width:1080px;margin:0 auto 32px;background:var(--surface);border-radius:16px;box-shadow:0 20px 60px rgb(0 0 0/.18);height:660px;display:flex;flex-direction:column;overflow:hidden}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:16px 24px 12px}
+.head h2{font-size:18px;margin:0}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}
+.tabs button{border:0;background:none;border-radius:8px;height:36px;padding:0 12px;font-weight:500;color:var(--ink-2)}
+.tabs button:hover,.tabs button[aria-selected=true]{background:var(--surface-3);color:var(--ink)}
+.body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 280px}
+.main{overflow:auto;padding:8px 24px 24px}
+.side{overflow:auto;padding:16px 20px;background:var(--surface-2)}
+.search{width:280px;max-width:100%;height:36px;border:1px solid var(--surface-4);border-radius:8px;padding:0 12px;background:var(--surface)}
+.small{font-size:13px;color:var(--ink-3);margin:12px 0}
+.grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px}
+.tile{display:grid;gap:6px;padding:8px;border-radius:12px;border:0;background:none;text-align:left;width:100%}
+.tile:hover{background:var(--surface-3)}
+.tile[aria-pressed=true]{background:var(--accent-soft)}
+.tile svg,.side svg{display:block;width:100%;border-radius:8px}
+.tile svg{aspect-ratio:1}
+.tile b,.tile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.tile b{font-size:13px;font-weight:500}.tile span{font-size:12px;color:var(--ink-3)}
+.side h3{font-size:15px;margin:12px 0 4px}.side p{font-size:13px;margin:2px 0;color:var(--ink-2)}
+.btn{height:36px;border-radius:8px;border:0;padding:0 14px;font-weight:500;background:var(--accent);color:#fff}
+.btn:hover{background:var(--accent-hover)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.plain{background:var(--surface-3);color:var(--ink);margin-top:12px}
+.side .btn{width:100%;margin-top:16px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:16px;border-top:1px solid var(--line);padding:12px 24px;font-size:13px;color:var(--ink-2)}
+@media(max-width:720px){.dialog{border-radius:0;height:auto;min-height:80vh}.body{grid-template-columns:1fr}.main,.head,.foot{padding-left:16px;padding-right:16px}.side:not(.has){display:none}.side{order:-1}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>IMGVerse in Teme’s media picker: compare the tab choices</h1>
+  <div class="choices" id="choices"></div>
+  <p class="note" id="note" aria-live="polite"></p>
+  <label class="key"><input type="checkbox" id="nokey"> Pretend the Unsplash key isn’t set</label>
+  <p class="small" style="margin:0">Sample drawings, names and results. Nothing here contacts a real service.</p>
+</header>
+<section class="dialog" aria-label="Choose an image">
+  <div class="head"><h2>Choose an image</h2><div class="tabs" role="tablist" id="tabs"></div></div>
+  <div class="body"><div class="main" id="main" role="tabpanel"></div><aside class="side" id="side"></aside></div>
+  <div class="foot"><span id="status" role="status"></span><button class="btn" id="insert" disabled>Use image</button></div>
+</section>
+<script>
+const S={unsplash:'Unsplash',pixabay:'Pixabay',pexels:'Pexels',openverse:'Openverse'};
+const OPTIONS={
+  two:{name:'Two tabs (my pick)',tabs:[['stock','Stock photos',['unsplash','pexels','pixabay']],['openverse','Openverse',['openverse']]],
+    note:'One search covers Unsplash, Pexels and Pixabay together. Openverse stays apart because its pictures carry Creative Commons licences, most of which require credit, and it is the slowest to answer.'},
+  four:{name:'Four tabs',tabs:Object.entries(S).map(([k,v])=>[k,v,[k]]),
+    note:'Each service has its own tab. This is the most predictable, but you type the search again in every tab, and a service without a key still shows an empty tab.'},
+  one:{name:'One merged tab',tabs:[['all','IMGVerse',['unsplash','pexels','pixabay','openverse']]],
+    note:'One search covers everything. Teme gives a tab 3 seconds in total and services are asked one after another, so on a real site the last ones would often be missing from the results.'}
+};
+const PEOPLE=['Ana Silva','Tomi Bello','Kenji Mori','Lena Vogt','Amara Obi','Jonas Berg','Priya Nair','Marc Dubois'];
+const WORDS=['at first light','over the bay','in the hills','after rain','from above','near the coast','at dusk','in winter'];
+const LIC={unsplash:'Unsplash License',pixabay:'Pixabay Content License',pexels:'Pexels License',openverse:['CC BY 4.0','CC BY-SA 2.0','CC0 1.0','CC BY-NC 2.0']};
+let opt='two',tab=null,query='sunset',pages=1,chosen=null,library=[],picked=null,msg='';
+const $=id=>document.getElementById(id);
+const el=(t,p={},...c)=>{const e=document.createElement(t);for(const k in p)k in e?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...c);return e};
+function art(n){
+  const h=(n*47)%360,s=20+(n*13)%60,y=62+(n*7)%14,k=n%3;
+  const t=document.createElement('template');
+  const land=k===0?`<path d="M0 ${y}L22 ${y-22}L40 ${y-6}L64 ${y-32}L100 ${y}V100H0Z" fill="hsl(${h+20} 28% 30%)"/>`
+    :k===1?`<path d="M0 ${y}Q25 ${y-14} 50 ${y}T100 ${y}V100H0Z" fill="hsl(${h+190} 35% 38%)"/><path d="M0 ${y+14}Q25 ${y+4} 50 ${y+14}T100 ${y+14}V100H0Z" fill="hsl(${h+190} 38% 28%)"/>`
+    :[8,24,41,58,76].map((x,i)=>`<path d="M${x+8} ${y-20-(i*n)%14}L${x+18} ${y+12}H${x-2}Z" fill="hsl(${h+110} 25% ${22+i*3}%)"/>`).join('')+`<path d="M0 ${y+10}H100V100H0Z" fill="hsl(${h+110} 24% 24%)"/>`;
+  t.innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0H100V100H0Z" fill="hsl(${h} 58% 76%)"/><path d="M0 34H100V100H0Z" fill="hsl(${h+22} 66% 82%)"/><circle cx="${s}" cy="36" r="${7+n%5}" fill="hsl(${h+40} 90% 93%)"/>${land}</svg>`;
+  return t.content.firstChild;
+}
+function results(t){
+  const on=t[2].filter(s=>!(s==='unsplash'&&$('nokey').checked)),out=[];
+  if(!on.length)return out;
+  const q=query||'Popular';
+  for(let i=0;i<pages*12;i++){
+    const s=on[i%on.length],n=i*3+Object.keys(S).indexOf(s)*5+q.length;
+    out.push({id:s+i+q,n,s,title:q[0].toUpperCase()+q.slice(1)+' '+WORDS[n%8],who:PEOPLE[(n*3)%8],
+      lic:s==='openverse'?LIC.openverse[i%4]:LIC[s],size:[[6000,4000],[3840,5760],[4096,4096]][n%3]});
+  }
+  return out;
+}
+const credit=(i,t)=>t[2].length>1?`${i.who} / ${S[i.s]}`:i.who;
+function tile(i,sub,on,act){
+  const b=el('button',{type:'button',className:'tile','aria-pressed':String(on)},art(i.n),el('b',{textContent:i.title}),el('span',{textContent:sub}));
+  b.dataset.id=i.id;b.onclick=act;return el('li',{},b);
+}
+function draw(focus){
+  const o=OPTIONS[opt];$('note').textContent=o.note;
+  $('choices').replaceChildren(...Object.entries(OPTIONS).map(([k,v])=>el('button',{type:'button',textContent:v.name,'aria-pressed':String(k===opt),onclick(){opt=k;tab=v.tabs[0][0];pages=1;chosen=null;draw()}})));
+  $('tabs').replaceChildren(...[['library','Library'],['upload','Upload'],...o.tabs].map(t=>el('button',{type:'button',role:'tab',textContent:t[1],'aria-selected':String(t[0]===tab),onclick(){tab=t[0];pages=1;chosen=null;draw()}})));
+  const t=o.tabs.find(x=>x[0]===tab),main=$('main'),side=$('side');
+  side.className='side'+(chosen?' has':'');
+  if(t){
+    const box=el('input',{type:'search',className:'search',value:query,placeholder:'Search '+t[1],'aria-label':'Search '+t[1],onkeydown(e){if(e.key==='Enter'){query=this.value.trim();pages=1;chosen=null;draw('search')}}});
+    const list=results(t);
+    main.replaceChildren(box,el('p',{className:'small',textContent:'The picture is copied into your library when you use it, with its credit and licence.'}));
+    if(!list.length)main.append(el('p',{className:'small',textContent:`Nothing in ${t[1]} matches that search.`}));
+    else main.append(el('ul',{className:'grid'},...list.map(i=>tile(i,credit(i,t),chosen?.id===i.id,()=>{chosen=chosen?.id===i.id?null:i;draw(i.id)}))),
+      el('button',{type:'button',className:'btn plain',textContent:'Show more',onclick(){pages++;draw()}}));
+    if(chosen)side.replaceChildren(art(chosen.n),el('h3',{textContent:chosen.title}),el('p',{textContent:chosen.size.join(' × ')}),el('p',{textContent:'Credit: '+credit(chosen,t)}),el('p',{textContent:'Licence: '+chosen.lic}),el('p',{textContent:'From '+t[1]}),
+      el('button',{type:'button',className:'btn',textContent:'Use this picture',onclick(){library=[chosen,...library.filter(x=>x.id!==chosen.id)];picked=chosen;msg=`Added to the library from ${t[1]}.`;chosen=null;tab='library';draw()}}));
+    else side.replaceChildren(el('p',{textContent:'Select a picture to see its details.'}));
+    if(focus==='search')main.querySelector('input').focus();
+    else if(focus)[...main.querySelectorAll('.tile')].find(x=>x.dataset.id===focus)?.focus();
+  }else if(tab==='library'){
+    main.replaceChildren(library.length?el('ul',{className:'grid'},...library.map(i=>tile(i,'Unused',picked?.id===i.id,()=>{picked=i;msg='1 file selected';draw(i.id)}))):el('p',{className:'small',textContent:'Nothing here yet. Use a picture from another tab and it appears here.'}));
+    side.className='side'+(picked?' has':'');
+    side.replaceChildren(...(picked?[art(picked.n),el('h3',{textContent:picked.title}),el('p',{textContent:`Credit: ${picked.who} / ${S[picked.s]}`}),el('p',{textContent:'Licence: '+picked.lic})]:[el('p',{textContent:'Select a file to see its details.'})]));
+    if(focus)[...main.querySelectorAll('.tile')].find(x=>x.dataset.id===focus)?.focus();
+  }else{main.replaceChildren(el('p',{className:'small',textContent:'Teme’s own upload area is here. IMGVerse doesn’t change it.'}));side.replaceChildren()}
+  $('status').textContent=picked?msg:'Select a file.';$('insert').disabled=!picked;
+}
+$('insert').onclick=()=>{$('status').textContent='In Teme, the picture would now be placed in your article.'};
+$('nokey').onchange=()=>{chosen=null;draw()};
+tab=OPTIONS[opt].tabs[0][0];draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<?php
+
+/**
+ * Free pictures in Teme's media picker: a Stock photos tab, for Unsplash, Pexels and Pixabay, and an
+ * Openverse tab.
+ *
+ * @package krafty-sprouts/imgverse
+ *
+ * @since   1.0.0
+ *
+ * @license GPL-2.0-or-later
+ */
+
+declare(strict_types=1);
+
+namespace KraftySprouts\ImgVerse;
+
+use InvalidArgumentException;
+use KraftySprouts\ImgVerse\Jobs\ClearOldSearches;
+use KraftySprouts\ImgVerse\Jobs\RefreshOpenverseToken;
+use KraftySprouts\ImgVerse\Services\Fetch;
+use KraftySprouts\ImgVerse\Services\OpenverseApi;
+use KraftySprouts\ImgVerse\Services\Pexels;
+use KraftySprouts\ImgVerse\Services\Pixabay;
+use KraftySprouts\ImgVerse\Services\Unsplash;
+use KraftySprouts\ImgVerse\Sources\Items;
+use KraftySprouts\ImgVerse\Sources\PhotoTab;
+use Teme\Contracts\Hooks\Hooks;
+use Teme\Contracts\Http\OutboundHttp;
+use Teme\Contracts\Jobs\Jobs;
+use Teme\Contracts\Jobs\PluginHasJobs;
+use Teme\Contracts\Jobs\QueueOptions;
+use Teme\Contracts\Media\HasMediaSources;
+use Teme\Contracts\Media\MediaSource;
+use Teme\Contracts\Plugins\Plugin;
+use Teme\Contracts\Settings\PluginSecretStore;
+use Teme\Contracts\Settings\SecretReader;
+use Teme\Contracts\Settings\SettingsChanged;
+use Teme\Contracts\Settings\SettingsReader;
+
+final readonly class ImgVerse implements HasMediaSources, Plugin, PluginHasJobs
+{
+    private Options $options;
+
+    private Fetch $fetch;
+
+    private OpenverseToken $token;
+
+    public function __construct(
+        private OutboundHttp $http,
+        private Jobs $jobs,
+        SettingsReader $settings,
+        SecretReader $secrets,
+        PluginSecretStore $store,
+    ) {
+        $this->options = new Options($settings, $secrets);
+        $this->fetch = new Fetch($http);
+        $this->token = new OpenverseToken($store, $this->options);
+    }
+
+    public function register(Hooks $hooks): void
+    {
+        $hooks->on(SettingsChanged::class, function (SettingsChanged $changed): void {
+            if ($changed->group === Options::GROUP) {
+                $this->jobs->queue('refresh-openverse', options: new QueueOptions(uniqueKey: 'openverse'));
+            }
+        });
+    }
+
+    public function mediaSource(string $sourceId): MediaSource
+    {
+        $services = match ($sourceId) {
+            'stock-photos' => [new Pixabay($this->fetch, $this->options), new Unsplash($this->fetch, $this->options), new Pexels($this->fetch, $this->options)],
+            'openverse' => [new OpenverseApi($this->fetch, $this->options, $this->token)],
+            default => throw new InvalidArgumentException("IMGVerse has no source named {$sourceId}."),
+        };
+
+        return new PhotoTab($services, new SearchCache, new Items($this->options), $this->options);
+    }
+
+    public function jobs(): array
+    {
+        return [
+            'refresh-openverse' => new RefreshOpenverseToken($this->http, $this->fetch, $this->options, $this->token),
+            'clear-searches' => new ClearOldSearches(new SearchCache),
+        ];
+    }
+}

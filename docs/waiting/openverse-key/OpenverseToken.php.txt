@@ -1,0 +1,78 @@
+<?php
+
+/**
+ * The access token Openverse gives for the site's key, kept encrypted by Teme.
+ *
+ * @package krafty-sprouts/imgverse
+ *
+ * @since   1.0.0
+ *
+ * @license GPL-2.0-or-later
+ */
+
+declare(strict_types=1);
+
+namespace KraftySprouts\ImgVerse;
+
+use Teme\Contracts\Settings\PluginSecretStore;
+
+final readonly class OpenverseToken
+{
+    private const string KEY = 'openverse_token';
+
+    /** Renewed when less than this is left: more than the hour between two checks. */
+    private const int RENEW_BEFORE = 5400;
+
+    public function __construct(private PluginSecretStore $store, private Options $options) {}
+
+    public function hasKey(): bool
+    {
+        return $this->options->secret('openverse_client_id') !== '' && $this->options->secret('openverse_client_secret') !== '';
+    }
+
+    /** The token to send now, or null when there is none for the key now saved, or it has ended. */
+    public function current(): ?string
+    {
+        return $this->lasts(0);
+    }
+
+    public function isFresh(): bool
+    {
+        return $this->lasts(self::RENEW_BEFORE) !== null;
+    }
+
+    public function keep(string $token, int $seconds, string $personId): void
+    {
+        $this->store->put(self::KEY, json_encode([
+            'token' => $token,
+            'ends' => now()->getTimestamp() + $seconds,
+            'for' => $this->fingerprint(),
+        ], JSON_THROW_ON_ERROR), $personId);
+    }
+
+    public function forget(string $personId): void
+    {
+        if ($this->store->get(self::KEY) !== null) {
+            $this->store->forget(self::KEY, $personId);
+        }
+    }
+
+    private function lasts(int $seconds): ?string
+    {
+        if (! $this->hasKey()) {
+            return null;
+        }
+
+        $kept = json_decode((string) $this->store->get(self::KEY), true);
+
+        return is_array($kept) && ($kept['for'] ?? null) === $this->fingerprint() && ($kept['ends'] ?? 0) > now()->getTimestamp() + $seconds
+            ? (string) $kept['token']
+            : null;
+    }
+
+    /** Ties a token to the key it was given for, so a changed key gets its own. */
+    private function fingerprint(): string
+    {
+        return hash('sha256', $this->options->secret('openverse_client_id')."\0".$this->options->secret('openverse_client_secret'));
+    }
+}

@@ -1,0 +1,94 @@
+<?php
+
+/**
+ * Gets a new access token from Openverse before the old one ends, and when the settings page asks.
+ *
+ * @package krafty-sprouts/imgverse
+ *
+ * @since   1.0.0
+ *
+ * @license GPL-2.0-or-later
+ */
+
+declare(strict_types=1);
+
+namespace KraftySprouts\ImgVerse\Jobs;
+
+use KraftySprouts\ImgVerse\OpenverseToken;
+use KraftySprouts\ImgVerse\Options;
+use KraftySprouts\ImgVerse\Services\Fetch;
+use KraftySprouts\ImgVerse\Services\OpenverseApi;
+use KraftySprouts\ImgVerse\Services\ServiceFailed;
+use Teme\Contracts\Http\AnswerTooLarge;
+use Teme\Contracts\Http\HostRefused;
+use Teme\Contracts\Http\HttpAnswer;
+use Teme\Contracts\Http\OutboundHttp;
+use Teme\Contracts\Http\RequestFailed;
+use Teme\Contracts\Jobs\JobContext;
+use Teme\Contracts\Jobs\JobFailed;
+use Teme\Contracts\Jobs\JobHandler;
+
+final readonly class RefreshOpenverseToken implements JobHandler
+{
+    public function __construct(private OutboundHttp $http, private Fetch $fetch, private Options $options, private OpenverseToken $token) {}
+
+    public function handle(JobContext $context): void
+    {
+        if (! $this->token->hasKey()) {
+            $this->token->forget($context->personId());
+            $context->summary(__('No Openverse key is saved, so Openverse allows only a few searches a day.'));
+
+            return;
+        }
+
+        // The settings page's button always asks again.
+        if ($this->token->isFresh() && ! isset($context->payload()['action'])) {
+            $context->summary(__('Openverse’s access is still good.'));
+
+            return;
+        }
+
+        $answer = $this->ask();
+
+        if ($answer->status === 400 || $answer->status === 401) {
+            $this->token->forget($context->personId());
+
+            throw JobFailed::permanently(__('Openverse refused the key. Check the client ID and client secret.'));
+        }
+
+        $data = Fetch::read('Openverse', $answer);
+        $token = $data['access_token'] ?? null;
+
+        if (! is_string($token) || $token === '') {
+            throw new ServiceFailed('Openverse answered without an access token.');
+        }
+
+        $this->token->keep($token, (int) ($data['expires_in'] ?? 0), $context->personId());
+        $context->summary($this->isConfirmed($token)
+            ? __('The Openverse key works.')
+            : __('The Openverse key works, but its email address isn’t confirmed, so Openverse still allows only a few searches a day.'));
+    }
+
+    private function ask(): HttpAnswer
+    {
+        try {
+            return $this->http->postForm(OpenverseApi::API.'auth_tokens/token/', [
+                'grant_type' => 'client_credentials',
+                'client_id' => $this->options->secret('openverse_client_id'),
+                'client_secret' => $this->options->secret('openverse_client_secret'),
+            ], ['Accept' => 'application/json', 'User-Agent' => Fetch::CLIENT], 10);
+        } catch (HostRefused|AnswerTooLarge|RequestFailed $failure) {
+            throw new ServiceFailed('Openverse: '.$failure->getMessage());
+        }
+    }
+
+    /** Whether the key's email address was confirmed; taken as yes when Openverse doesn't say. */
+    private function isConfirmed(string $token): bool
+    {
+        try {
+            return ($this->fetch->json('Openverse', OpenverseApi::API.'rate_limit/', headers: ['Authorization' => 'Bearer '.$token])['verified'] ?? true) !== false;
+        } catch (ServiceFailed) {
+            return true;
+        }
+    }
+}

@@ -1,0 +1,244 @@
+{
+    "manifest": 1,
+    "name": "krafty-sprouts/imgverse",
+    "code": "imgverse",
+    "label": "IMGVerse",
+    "description": "Search Unsplash, Pexels, Pixabay and Openverse from the media picker, and bring a picture into the library with its credit and licence.",
+    "version": "1.0.0",
+    "requires": {
+        "teme": "^1.20"
+    },
+    "plugin": "KraftySprouts\\ImgVerse\\ImgVerse",
+    "author": "Krafty Sprouts Media, LLC",
+    "author_url": "https://kraftysprouts.com",
+    "homepage": "https://kraftysprouts.com/imgverse",
+    "license": "GPL-2.0-or-later",
+    "capabilities": [
+        "media.sources",
+        "http",
+        "jobs"
+    ],
+    "hosts": [
+        "api.unsplash.com",
+        "images.unsplash.com",
+        "plus.unsplash.com",
+        "api.pexels.com",
+        "images.pexels.com",
+        "pixabay.com",
+        "cdn.pixabay.com",
+        "api.openverse.org",
+        "live.staticflickr.com",
+        "inaturalist-open-data.s3.amazonaws.com",
+        "images.nypl.org",
+        "images.rawpixel.com"
+    ],
+    "hooks": [
+        "SettingsChanged"
+    ],
+    "jobs": [
+        {
+            "key": "refresh-openverse",
+            "label": "Renew access to Openverse"
+        },
+        {
+            "key": "clear-searches",
+            "label": "Clear old picture searches",
+            "tries": 1
+        }
+    ],
+    "schedules": [
+        {
+            "job": "refresh-openverse",
+            "every": "hour"
+        },
+        {
+            "job": "clear-searches",
+            "every": "hour"
+        }
+    ],
+    "contributes": {
+        "mediaSources": [
+            {
+                "id": "stock-photos",
+                "label": "Stock photos",
+                "icon": "photo"
+            },
+            {
+                "id": "openverse",
+                "label": "Openverse",
+                "icon": "photo"
+            }
+        ],
+        "settingsSections": [
+            {
+                "id": "keys",
+                "label": "Keys",
+                "description": "Stock photos searches each service that has a key here. With none, it finds nothing."
+            },
+            {
+                "id": "search",
+                "label": "Search"
+            },
+            {
+                "id": "credit",
+                "label": "Credit and file names",
+                "description": "The credit and licence are always saved with a picture."
+            }
+        ],
+        "settings": [
+            {
+                "key": "unsplash_key",
+                "type": "secret",
+                "label": "Unsplash access key",
+                "description": "Free, from unsplash.com/developers. Use this site’s own key, never one shared with another site.",
+                "section": "keys"
+            },
+            {
+                "key": "pexels_key",
+                "type": "secret",
+                "label": "Pexels key",
+                "description": "Free, from pexels.com/api.",
+                "section": "keys"
+            },
+            {
+                "key": "pixabay_key",
+                "type": "secret",
+                "label": "Pixabay key",
+                "description": "Free, from pixabay.com/api/docs, when signed in.",
+                "section": "keys"
+            },
+            {
+                "key": "openverse_client_id",
+                "type": "secret",
+                "label": "Openverse client ID",
+                "description": "From registering with Openverse’s API. Without it, Openverse allows about 10 searches a day.",
+                "section": "keys"
+            },
+            {
+                "key": "openverse_client_secret",
+                "type": "secret",
+                "label": "Openverse client secret",
+                "description": "Given with the client ID. Openverse shows it once.",
+                "section": "keys"
+            },
+            {
+                "key": "results_per_page",
+                "type": "number",
+                "label": "Pictures per page",
+                "description": "How many a search shows at a time. Openverse gives at most 20.",
+                "section": "search",
+                "default": 20,
+                "min": 10,
+                "max": 40
+            },
+            {
+                "key": "orientation",
+                "type": "select",
+                "label": "Shape",
+                "description": "Pixabay has no square filter, so it shows any shape for Square.",
+                "section": "search",
+                "default": "any",
+                "options": {
+                    "any": "Any",
+                    "landscape": "Wide",
+                    "portrait": "Portrait",
+                    "square": "Square"
+                }
+            },
+            {
+                "key": "openverse_sources",
+                "type": "multiselect",
+                "label": "Openverse collections",
+                "description": "Which collections Openverse searches. With none chosen, it searches all of these.",
+                "section": "search",
+                "default": [
+                    "flickr",
+                    "inaturalist",
+                    "nypl",
+                    "rawpixel"
+                ],
+                "options": {
+                    "flickr": "Flickr",
+                    "inaturalist": "iNaturalist",
+                    "nypl": "New York Public Library",
+                    "rawpixel": "Rawpixel"
+                }
+            },
+            {
+                "key": "openverse_licence",
+                "type": "select",
+                "label": "Openverse licences",
+                "description": "Some licences don’t allow use on a site that earns money.",
+                "section": "search",
+                "default": "commercial",
+                "options": {
+                    "commercial": "Only those that allow commercial use",
+                    "any": "Any licence"
+                }
+            },
+            {
+                "key": "caption_on",
+                "type": "boolean",
+                "label": "Write a caption",
+                "description": "Fills in the picture’s caption with its credit.",
+                "section": "credit",
+                "default": true
+            },
+            {
+                "key": "caption_style",
+                "type": "select",
+                "label": "Caption style",
+                "description": "How the caption is worded.",
+                "section": "credit",
+                "default": "standard",
+                "visibleWhen": {
+                    "caption_on": true
+                },
+                "options": {
+                    "simple": "Photo by Creator",
+                    "standard": "Photo by Creator / Source",
+                    "academic": "Academic citation",
+                    "custom": "Your own"
+                }
+            },
+            {
+                "key": "caption_template",
+                "type": "text",
+                "label": "Your caption",
+                "description": "May use {title}, {creator}, {source}, {license}, {license_url} and {url}.",
+                "section": "credit",
+                "default": "Photo by {creator} / {source}",
+                "maxLength": 500,
+                "visibleWhen": {
+                    "caption_style": "custom"
+                }
+            },
+            {
+                "key": "file_name",
+                "type": "select",
+                "label": "File names",
+                "description": "What a picture’s file is called in the library.",
+                "section": "credit",
+                "default": "title",
+                "options": {
+                    "title": "From the picture’s title",
+                    "original": "The service’s own name"
+                }
+            }
+        ],
+        "actions": [
+            {
+                "id": "check-openverse",
+                "label": "Check the Openverse key",
+                "description": "Asks Openverse whether it accepts the saved key.",
+                "job": "refresh-openverse"
+            }
+        ]
+    },
+    "owns": {
+        "tables": [
+            "imgverse_searches"
+        ]
+    },
+    "workerSafe": true
+}

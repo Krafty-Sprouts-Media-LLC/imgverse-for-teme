@@ -1,0 +1,26 @@
+{
+    "name": "krafty-sprouts/imgverse",
+    "description": "Search Unsplash, Pexels, Pixabay and Openverse from Teme's media picker, and bring a picture into the library with its credit and licence.",
+    "type": "teme-plugin",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": "^8.4",
+        "teme/contracts": "^1.25"
+    },
+    "autoload": {
+        "psr-4": {
+            "KraftySprouts\\ImgVerse\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Krafty Sprouts Media, LLC",
+            "homepage": "https://kraftysprouts.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/Krafty-Sprouts-Media-LLC/imgverse-for-teme/issues",
+        "docs": "https://github.com/Krafty-Sprouts-Media-LLC/imgverse-for-teme#readme",
+        "security": "https://github.com/Krafty-Sprouts-Media-LLC/imgverse-for-teme/security"
+    }
+}

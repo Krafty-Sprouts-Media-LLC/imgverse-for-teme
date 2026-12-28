@@ -1,0 +1,100 @@
+<?php
+
+/**
+ * Openverse's access token and the clearing of old searches.
+ *
+ * @package krafty-sprouts/imgverse
+ *
+ * @since   1.0.0
+ *
+ * @license GPL-2.0-or-later
+ */
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\DB;
+use Teme\Testing\SentRequest;
+use Teme\Testing\TemeTestCase;
+
+uses(TemeTestCase::class);
+
+beforeEach(function (): void {
+    $this->net = $this->outbound();
+    $this->plugin = $this->plugin(dirname(__DIR__))->enable();
+    $this->key = ['openverse_client_id' => 'client-test', 'openverse_client_secret' => 'secret-test'];
+    // One host answers the token, the check on the key and the search.
+    $this->accept = fn (string $token = 'token-1', bool $verified = true) => $this->net->answer('api.openverse.org', 200, [
+        'access_token' => $token, 'expires_in' => 43200, 'verified' => $verified, 'results' => [], 'page_count' => 0,
+    ]);
+    $this->tokensAsked = fn (): int => count(array_filter($this->net->sent('api.openverse.org'), fn (SentRequest $sent): bool => $sent->method === 'POST'));
+    $this->searchToken = function (string $words): ?string {
+        $this->actingAs(('App\\Models\\User')::query()->findOrFail($this->person('editor')->id))
+            ->getJson(route('media.sources.search', ['plugin' => 'imgverse', 'source' => 'openverse', 'q' => $words]))->assertOk();
+        $sent = $this->net->sent('api.openverse.org');
+
+        return end($sent)->header('Authorization');
+    };
+});
+
+it('gets a token when the key is saved, and searches with it', function (): void {
+    ($this->accept)();
+    $this->plugin->changeSettings($this->key);
+
+    $asked = $this->net->sent('api.openverse.org')[0];
+    expect($asked->url)->toBe('https://api.openverse.org/v1/auth_tokens/token/')
+        ->and($asked->form())->toBe(['grant_type' => 'client_credentials', 'client_id' => 'client-test', 'client_secret' => 'secret-test'])
+        ->and(($this->searchToken)('one'))->toBe('Bearer token-1')
+        ->and(json_encode(DB::table('settings')->get()))->not->toContain('token-1');
+});
+
+it('renews it before it ends, and not sooner', function (): void {
+    ($this->accept)();
+    $this->plugin->changeSettings($this->key);
+    $this->plugin->runJob('refresh-openverse');
+    expect(($this->tokensAsked)())->toBe(1);
+
+    $this->travel(11)->hours();
+    ($this->accept)('token-2');
+    $this->plugin->runJob('refresh-openverse');
+    expect(($this->tokensAsked)())->toBe(2)->and(($this->searchToken)('two'))->toBe('Bearer token-2');
+});
+
+it('searches without a token that has ended', function (): void {
+    ($this->accept)();
+    $this->plugin->changeSettings($this->key);
+    $this->travel(13)->hours();
+    expect(($this->searchToken)('three'))->toBeNull();
+});
+
+it('says why a refused key does not work, and stops using the old token', function (): void {
+    ($this->accept)();
+    $this->plugin->changeSettings($this->key);
+    $this->net->answer('api.openverse.org', 401, ['error' => 'invalid_client']);
+    $run = $this->plugin->runJob('refresh-openverse', ['action' => 'check-openverse']);
+
+    expect($run->state)->toBe('failed')->and($run->message)->toContain('refused the key')->not->toContain('secret-test');
+    ($this->accept)();
+    expect(($this->searchToken)('four'))->toBeNull();
+});
+
+it('says when the key’s email address was never confirmed', function (): void {
+    ($this->accept)(verified: false);
+    $this->plugin->changeSettings($this->key);
+    expect($this->plugin->runJob('refresh-openverse', ['action' => 'check-openverse'])->message)->toContain('isn’t confirmed');
+});
+
+it('sends nothing without a key', function (): void {
+    expect($this->plugin->runJob('refresh-openverse')->state)->toBe('finished');
+    $this->net->assertNothingSent();
+});
+
+it('clears only old searches', function (): void {
+    $row = fn (string $hash, $ends): array => ['hash' => $hash, 'photos' => '[]', 'more' => false, 'expires_at' => $ends];
+    DB::table('imgverse_searches')->insert([$row('old', now()->subMinute()), $row('new', now()->addHour())]);
+    $this->plugin->runJob('clear-searches');
+    expect(DB::table('imgverse_searches')->pluck('hash')->all())->toBe(['new']);
+});
+
+it('runs both jobs every hour', function (): void {
+    expect($this->plugin->runSchedules())->toBe(2)->and($this->plugin->runSchedules())->toBe(0)->and($this->plugin->runSchedules(now()->addMinutes(61)))->toBe(2);
+});
