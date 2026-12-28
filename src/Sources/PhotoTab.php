@@ -35,7 +35,12 @@ final readonly class PhotoTab implements FiltersMediaSource
      */
     private const int TOGETHER = 2;
 
-    /** How long one service has alone, when there is nothing else to show. */
+    /**
+     * How long one service has alone, when there is nothing else to show.
+     *
+     * Gap: this is all Teme gives a search, and Openverse often needs about
+     * as long (https://github.com/temecms/teme/issues/1937).
+     */
     private const int ALONE = 3;
 
     /** @param list<PhotoService> $services */

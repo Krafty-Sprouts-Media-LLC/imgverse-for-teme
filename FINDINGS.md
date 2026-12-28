@@ -24,6 +24,14 @@ under this one are kept as they were written for 1.4.x.
 | [temecms/teme#1296](https://github.com/temecms/teme/issues/1296) | wall | A picture's address that redirects isn't followed, even to an agreed host, so The Met's fail. | The Met is left out of the Openverse sources. |
 | [temecms/teme#1316](https://github.com/temecms/teme/issues/1316) | bug | A constructor can't ask for `PluginSecretStore`, though the handbook says so. | No Openverse key: about 10 searches a day. The code waits in `docs/waiting/openverse-key`. |
 
+Found in use on a live site (28/12/2026), still open:
+
+| Issue | Finding | Until it's fixed |
+|---|---|---|
+| [temecms/teme#1935](https://github.com/temecms/teme/issues/1935) | Reaching the end of the grid doesn't load more; it waits for a click. | Teme's button. |
+| [temecms/teme#1936](https://github.com/temecms/teme/issues/1936) | Search words don't carry over between the picker's tabs. | Typed again. |
+| [temecms/teme#1937](https://github.com/temecms/teme/issues/1937) | A search has 3 seconds; the same Openverse search took 2.7 and 3.0. | Openverse fails when it is slow, and Teme says so. |
+
 Not Teme's: Openverse without a key allows 10 searches a day per address (seen in
 its rate-limit headers), so a registered key is needed in practice.
 
