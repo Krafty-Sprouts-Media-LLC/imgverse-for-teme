@@ -41,7 +41,12 @@ final readonly class Items
         ), $photos), $more);
     }
 
-    /** What Teme stores. Teme itself remembers which picture became which file. */
+    /**
+     * What Teme stores. Teme itself remembers which picture became which file.
+     *
+     * Gap: the person can't change the file name, title, alt text or caption
+     * first, so they are the service's own (https://github.com/temecms/teme/issues/1938).
+     */
     public function pick(Photo $photo): MediaSourcePick
     {
         return new MediaSourcePick(

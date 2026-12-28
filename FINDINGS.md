@@ -31,6 +31,7 @@ Found in use on a live site (28/12/2026), still open:
 | [temecms/teme#1935](https://github.com/temecms/teme/issues/1935) | Reaching the end of the grid doesn't load more; it waits for a click. | Teme's button. |
 | [temecms/teme#1936](https://github.com/temecms/teme/issues/1936) | Search words don't carry over between the picker's tabs. | Typed again. |
 | [temecms/teme#1937](https://github.com/temecms/teme/issues/1937) | A search has 3 seconds; the same Openverse search took 2.7 and 3.0. | Openverse fails when it is slow, and Teme says so. |
+| [temecms/teme#1938](https://github.com/temecms/teme/issues/1938) | A picture's file name, title, alt text and caption can't be changed before it is used, as they can in the WordPress version. | The file is named from the picture's title. |
 
 Not Teme's: Openverse without a key allows 10 searches a day per address (seen in
 its rate-limit headers), so a registered key is needed in practice.
