@@ -49,7 +49,10 @@ final class Trouble
         if ($service->key() === 'openverse') {
             return match ($failure->getCode()) {
                 ServiceFailed::LIMIT_REACHED => new MediaSourceUnavailable(__('Openverse allows only a few searches a day, and today’s are used up. Try again tomorrow.')),
-                401, 403 => new MediaSourceUnavailable(__('Openverse turned this site’s server away. Try again later.')),
+                // Gap: Openverse's guard refuses some hosts' networks, with a key too. Only a search
+                // from the editor's browser would get through, which Teme doesn't offer
+                // (https://github.com/temecms/teme/issues/2049).
+                401, 403 => new MediaSourceUnavailable(__('Openverse blocks this site’s server, so it can’t be searched from here.')),
                 ServiceFailed::GONE => new MediaSourceUnavailable(__(':service no longer has that picture.', $name)),
                 default => $failure,
             };

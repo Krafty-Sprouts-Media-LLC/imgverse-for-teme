@@ -114,7 +114,7 @@ it('says why a service refused, in words an editor can act on', function (string
     'a wrong Pixabay key' => ['stock-photos', 'pixabay.com', 400, '[ERROR 400] Invalid or missing API key', 'Pixabay refused the key. Check it in IMGVerse’s settings.'],
     'a used-up limit' => ['stock-photos', 'api.pexels.com', 429, '', 'Pexels allows no more searches for now. Try again later.'],
     'Openverse’s daily limit' => ['openverse', 'api.openverse.org', 429, '{}', 'Openverse allows only a few searches a day, and today’s are used up. Try again tomorrow.'],
-    'Openverse turning the server away' => ['openverse', 'api.openverse.org', 403, 'Just a moment...', 'Openverse turned this site’s server away. Try again later.'],
+    'Openverse turning the server away' => ['openverse', 'api.openverse.org', 403, 'Just a moment...', 'Openverse blocks this site’s server, so it can’t be searched from here.'],
 ]);
 
 it('narrows a search by shape', function (): void {
