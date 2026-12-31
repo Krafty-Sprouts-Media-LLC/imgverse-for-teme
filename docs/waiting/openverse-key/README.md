@@ -1,4 +1,8 @@
-# Waiting: Openverse's key
+# Set aside: Openverse's key
+
+**Not planned any more (31/12/2026).** Openverse's block on some hosting networks refuses
+requests with a key too, and a search from the editor's browser
+([temecms/teme#2049](https://github.com/temecms/teme/issues/2049)) needs none.
 
 A free key lifts Openverse's limit of about 10 searches a day. It gives an access
 token that must be kept encrypted and renewed, and Teme's store for that can't be

@@ -43,12 +43,15 @@ Unsplash’s API guidelines ask that pictures load from its own addresses. IMGVe
 
 The words you search for go to the services you search, from your server. Search results are kept for 24 hours in the plugin's own table, without the words. Nothing is sent to Krafty Sprouts Media.
 
+## When Openverse blocks your server
+
+Openverse refuses requests from some hosting networks, and a key doesn't change that. The Openverse tab then says so. Stock photos isn't affected.
+
+Searching from the editor's browser avoids it. That is planned for Teme 5.1 ([temecms/teme#2049](https://github.com/temecms/teme/issues/2049)), and IMGVerse is to use it after that.
+
 ## Not in this version
 
-- **An Openverse key**, for more than about 10 searches a day.
-- **Wikimedia Commons, The Met and the Smithsonian** in the Openverse tab.
-
-Both are planned for the next version.
+- **Wikimedia Commons, The Met and the Smithsonian** in the Openverse tab. They are planned for the next version.
 
 ## License
 

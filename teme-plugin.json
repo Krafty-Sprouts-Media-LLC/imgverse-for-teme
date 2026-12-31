@@ -4,7 +4,7 @@
     "code": "imgverse",
     "label": "IMGVerse",
     "description": "Search Unsplash, Pexels, Pixabay and Openverse from the media picker, and bring a picture into the library with its credit and licence.",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "requires": {
         "teme": "^1.30"
     },

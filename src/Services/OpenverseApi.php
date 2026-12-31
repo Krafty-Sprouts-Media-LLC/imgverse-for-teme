@@ -57,7 +57,7 @@ final readonly class OpenverseApi implements PhotoService
         return 'Openverse';
     }
 
-    /** Openverse answers without a key, for about 10 searches a day. Using one is planned (docs/waiting/openverse-key). */
+    /** Openverse answers without a key, for about 10 searches a day. A key wouldn't get past its block on some hosts, so none is used. */
     public function ready(): bool
     {
         return true;

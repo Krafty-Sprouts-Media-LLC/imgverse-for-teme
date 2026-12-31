@@ -28,7 +28,7 @@ The tables below are the plan as written for Teme 1.4.x, before plugins could ad
 | A1, A2 Attribution styles and template | **Yes**, in the caption; credit and licence always |
 | S2, S4 Results per page, attribution settings | **Yes** |
 | S6 Cache | **Yes**, 24 hours, fixed |
-| S8 Test Openverse | **Planned**, with Openverse's key |
+| S8 Test Openverse | **No**: no key is used |
 | U6, S3 Hide imported | **Another way**: Teme marks them “In your library” and never stores one twice |
 | I2, I8 Resize, quality | **No**: Teme makes its own sizes |
 
