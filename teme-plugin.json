@@ -4,9 +4,9 @@
     "code": "imgverse",
     "label": "IMGVerse",
     "description": "Search Unsplash, Pexels, Pixabay and Openverse from the media picker, and bring a picture into the library with its credit and licence.",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "requires": {
-        "teme": "^1.30"
+        "teme": "^1.30 || ^2.0"
     },
     "plugin": "KraftySprouts\\ImgVerse\\ImgVerse",
     "author": "Krafty Sprouts Media, LLC",
